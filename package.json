@@ -1,0 +1,24 @@
+{
+  "name": "tetris-game",
+  "version": "1.0.0",
+  "description": "俄罗斯方块游戏及自动化测试",
+  "scripts": {
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.40.0",
+    "@types/jest": "^29.5.11",
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0",
+    "ts-jest": "^29.1.1"
+  },
+  "keywords": [
+    "tetris",
+    "game",
+    "testing"
+  ]
+}

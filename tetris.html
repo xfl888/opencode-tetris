@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>俄罗斯方块</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #1a1a2e;
+            font-family: Arial, sans-serif;
+        }
+        .game-container {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+        canvas {
+            border: 2px solid #16213e;
+            background-color: #0f0f23;
+        }
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .info-box {
+            background-color: #16213e;
+            padding: 15px;
+            border-radius: 8px;
+            color: #e94560;
+            text-align: center;
+            min-width: 120px;
+        }
+        .info-box h3 {
+            margin: 0 0 10px 0;
+            color: #fff;
+        }
+        .info-box p {
+            margin: 5px 0;
+            font-size: 18px;
+        }
+        .controls {
+            background-color: #16213e;
+            padding: 15px;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+        }
+        .controls h3 {
+            margin: 0 0 10px 0;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #e94560;
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #ff6b6b;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="300" height="600"></canvas>
+        <div class="side-panel">
+            <div class="info-box">
+                <h3>分数</h3>
+                <p id="score">0</p>
+            </div>
+            <div class="info-box">
+                <h3>等级</h3>
+                <p id="level">1</p>
+            </div>
+            <div class="controls">
+                <h3>操作说明</h3>
+                <p>← → 移动</p>
+                <p>空格 旋转</p>
+                <p>↓ 加速下落</p>
+                <p>回车 暂停/继续</p>
+            </div>
+            <button id="startBtn">开始游戏</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const COLS = 10;
+        const ROWS = 20;
+        const BLOCK_SIZE = 30;
+
+        const SHAPES = [
+            [[1, 1, 1, 1]],
+            [[1, 1], [1, 1]],
+            [[1, 1, 1], [0, 1, 0]],
+            [[1, 1, 1], [1, 0, 0]],
+            [[1, 1, 1], [0, 0, 1]],
+            [[1, 1, 0], [0, 1, 1]],
+            [[0, 1, 1], [1, 1, 0]]
+        ];
+
+        const COLORS = [
+            '#00f0f0',
+            '#f0f000',
+            '#a000f0',
+            '#f00000',
+            '#f0a000',
+            '#00f000',
+            '#0000f0'
+        ];
+
+        let board = [];
+        let currentPiece = null;
+        let score = 0;
+        let level = 1;
+        let gameLoop = null;
+        let isPaused = false;
+        let isGameOver = false;
+
+        function createBoard() {
+            board = [];
+            for (let row = 0; row < ROWS; row++) {
+                board[row] = [];
+                for (let col = 0; col < COLS; col++) {
+                    board[row][col] = 0;
+                }
+            }
+        }
+
+        function drawBlock(x, y, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+            ctx.strokeStyle = '#000';
+            ctx.strokeRect(x * BLOCK_SIZE, y * BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE);
+        }
+
+        function drawBoard() {
+            ctx.fillStyle = '#0f0f23';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    if (board[row][col]) {
+                        drawBlock(col, row, COLORS[board[row][col] - 1]);
+                    }
+                }
+            }
+        }
+
+        function createPiece() {
+            const shapeIndex = Math.floor(Math.random() * SHAPES.length);
+            const shape = SHAPES[shapeIndex];
+            const color = shapeIndex + 1;
+            
+            return {
+                shape: shape,
+                color: color,
+                x: Math.floor((COLS - shape[0].length) / 2),
+                y: 0
+            };
+        }
+
+        function drawPiece(piece) {
+            for (let row = 0; row < piece.shape.length; row++) {
+                for (let col = 0; col < piece.shape[row].length; col++) {
+                    if (piece.shape[row][col]) {
+                        drawBlock(piece.x + col, piece.y + row, COLORS[piece.color - 1]);
+                    }
+                }
+            }
+        }
+
+        function collision(piece, offsetX = 0, offsetY = 0) {
+            for (let row = 0; row < piece.shape.length; row++) {
+                for (let col = 0; col < piece.shape[row].length; col++) {
+                    if (piece.shape[row][col]) {
+                        const newX = piece.x + col + offsetX;
+                        const newY = piece.y + row + offsetY;
+                        
+                        if (newX < 0 || newX >= COLS || newY >= ROWS) {
+                            return true;
+                        }
+                        
+                        if (newY >= 0 && board[newY][newX]) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        function rotatePiece(piece) {
+            const rotated = piece.shape[0].map((_, i) =>
+                piece.shape.map(row => row[i]).reverse()
+            );
+            
+            const originalShape = piece.shape;
+            piece.shape = rotated;
+            
+            if (collision(piece)) {
+                piece.shape = originalShape;
+            }
+        }
+
+        function mergePiece(piece) {
+            for (let row = 0; row < piece.shape.length; row++) {
+                for (let col = 0; col < piece.shape[row].length; col++) {
+                    if (piece.shape[row][col]) {
+                        const y = piece.y + row;
+                        const x = piece.x + col;
+                        if (y >= 0) {
+                            board[y][x] = piece.color;
+                        }
+                    }
+                }
+            }
+        }
+
+        function clearLines() {
+            let linesCleared = 0;
+            
+            for (let row = ROWS - 1; row >= 0; row--) {
+                if (board[row].every(cell => cell !== 0)) {
+                    board.splice(row, 1);
+                    board.unshift(new Array(COLS).fill(0));
+                    linesCleared++;
+                    row++;
+                }
+            }
+            
+            if (linesCleared > 0) {
+                score += linesCleared * 100 * level;
+                level = Math.floor(score / 500) + 1;
+                updateInfo();
+            }
+        }
+
+        function updateInfo() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('level').textContent = level;
+        }
+
+        function gameUpdate() {
+            if (isPaused || isGameOver) return;
+            
+            if (!collision(currentPiece, 0, 1)) {
+                currentPiece.y++;
+            } else {
+                mergePiece(currentPiece);
+                clearLines();
+                currentPiece = createPiece();
+                
+                if (collision(currentPiece)) {
+                    isGameOver = true;
+                    clearInterval(gameLoop);
+                    alert('游戏结束！得分：' + score);
+                }
+            }
+        }
+
+        function draw() {
+            drawBoard();
+            if (currentPiece) {
+                drawPiece(currentPiece);
+            }
+        }
+
+        function startGame() {
+            createBoard();
+            score = 0;
+            level = 1;
+            isGameOver = false;
+            isPaused = false;
+            currentPiece = createPiece();
+            updateInfo();
+            
+            if (gameLoop) {
+                clearInterval(gameLoop);
+            }
+            
+            gameLoop = setInterval(() => {
+                gameUpdate();
+                draw();
+            }, 1000 / level);
+            
+            draw();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            switch(e.key) {
+                case 'Enter':
+                    isPaused = !isPaused;
+                    break;
+                case 'ArrowLeft':
+                case 'ArrowRight':
+                case 'ArrowDown':
+                case ' ':
+                    if (!currentPiece || isPaused || isGameOver) return;
+                    
+                    if (e.key === 'ArrowLeft' && !collision(currentPiece, -1, 0)) {
+                        currentPiece.x--;
+                    } else if (e.key === 'ArrowRight' && !collision(currentPiece, 1, 0)) {
+                        currentPiece.x++;
+                    } else if (e.key === 'ArrowDown' && !collision(currentPiece, 0, 1)) {
+                        currentPiece.y++;
+                    } else if (e.key === ' ') {
+                        rotatePiece(currentPiece);
+                    }
+                    
+                    e.preventDefault();
+                    draw();
+                    break;
+            }
+        });
+
+        document.getElementById('startBtn').addEventListener('click', () => {
+            startGame();
+        });
+
+        createBoard();
+        drawBoard();
+    </script>
+</body>
+</html>
